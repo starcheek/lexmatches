@@ -147,6 +147,18 @@ npm install && npm run dev     # http://localhost:5173, /api proxied to localhos
 npm run typecheck && npm run lint && npm run build
 ```
 
+### Offline reading
+
+The app installs (`manifest.webmanifest`) and keeps chosen books on the device, so they can be read with no
+connection: ⋮ → **Make available offline** in the reader, listed and removable under Settings. Only translated
+pages are stored — translating is a server job. See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#offline-reading) for the split between the service worker (the
+public build, never `/api`) and IndexedDB (book content, per user).
+
+`npm run dev` does **not** register the service worker: it serves unbundled modules and a worker would shadow
+them. Test offline behaviour against the built app — `docker compose up -d --build web` on
+<http://localhost:3100>, then DevTools → Network → Offline.
+
 ## Fixtures
 
 `tests/fixtures/*.pdf` are small French PDFs for extraction work (clean prose, two columns,

@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import {
-  AlertTriangle, ArrowLeft, BookOpen, FileDown, FileImage, FileText, Keyboard, Languages, Loader2, MoreVertical, RotateCcw, Sparkles,
+  AlertTriangle, ArrowLeft, BookOpen, CloudDownload, FileDown, FileImage, FileText, Keyboard, Languages, Loader2, MoreVertical,
+  RefreshCw, RotateCcw, Sparkles, WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError, isLoggedIn, type Page } from "@/lib/api";
@@ -19,6 +20,8 @@ import ReadingView from "@/components/ReadingView";
 import PageSearch from "@/components/PageSearch";
 import { SubscriptionBanner } from "@/components/SubscriptionBanner";
 import { Tip } from "@/components/Tip";
+import { useOfflineBook, useOnline } from "@/hooks/useOffline";
+import { formatBytes } from "@/lib/offline";
 
 const PdfViewer = lazy(() => import("@/components/PdfViewer"));
 
@@ -62,6 +65,7 @@ const Read = () => {
     }
   };
   const [tourRequest, setTourRequest] = useState(0); // bumped to start the reader's guided tour
+  const online = useOnline();
   const [exporting, setExporting] = useState(false);
   const initialised = useRef(false);
 
@@ -84,10 +88,11 @@ const Read = () => {
     queryFn: () => api.getBook(bookId),
     enabled: Boolean(bookId),
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
-    refetchInterval: (q) => (q.state.data?.status === "pending" || q.state.data?.status === "processing" ? 2000 : false),
+    refetchInterval: (q) => (online && (q.state.data?.status === "pending" || q.state.data?.status === "processing") ? 2000 : false),
   });
   const book = bookQuery.data;
   const ready = Boolean(book && book.total_pages > 0);
+  const offlineCopy = useOfflineBook(book);
 
   const shownPage = useRef(1); // last page we scrolled to / saved
   useEffect(() => {
@@ -108,7 +113,7 @@ const Read = () => {
     queryFn: () => api.getPages(bookId, { numbers: windowNumbers }),
     enabled: ready && windowNumbers.length > 0,
     placeholderData: (prev) => prev,
-    refetchInterval: (q) => (q.state.data?.some((p) => p.status === "processing") ? 1500 : false),
+    refetchInterval: (q) => (online && q.state.data?.some((p) => p.status === "processing") ? 1500 : false),
   });
   const pages = useMemo(() => {
     const byNumber: Record<number, Page> = {};
@@ -261,9 +266,20 @@ const Read = () => {
 
   // ---- Render ----
   if (bookQuery.isError) {
+    // Offline and never saved: "Failed to fetch" tells the reader nothing they can act on.
+    const offlineMiss = !online && !(bookQuery.error instanceof ApiError);
     return (
-      <CenteredState icon={<AlertTriangle className="h-10 w-10 text-destructive" />} title="This book could not be opened">
-        <p className="text-muted-foreground">{bookQuery.error instanceof Error ? bookQuery.error.message : "Unknown error"}</p>
+      <CenteredState
+        icon={offlineMiss ? <WifiOff className="h-10 w-10 text-muted-foreground" /> : <AlertTriangle className="h-10 w-10 text-destructive" />}
+        title={offlineMiss ? "This book is not on this device" : "This book could not be opened"}
+      >
+        <p className="text-muted-foreground">
+          {offlineMiss
+            ? "You are offline and this book was not saved for offline reading. Connect to the internet to open it."
+            : bookQuery.error instanceof Error
+              ? bookQuery.error.message
+              : "Unknown error"}
+        </p>
         <Button className="mt-6" onClick={() => navigate("/dashboard")}>Back to library</Button>
       </CenteredState>
     );
@@ -329,7 +345,17 @@ const Read = () => {
             </Button>
           )}
           <div className="flex-1" />
-          <PageSearch bookId={book.id} onPageSelect={goToPage} currentPage={currentPage} />
+          {!online && (
+            <span
+              className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground"
+              role="status"
+              data-testid="offline-badge"
+            >
+              <WifiOff className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Offline{offlineCopy.meta ? "" : " · not saved"}</span>
+            </span>
+          )}
+          {online && <PageSearch bookId={book.id} onPageSelect={goToPage} currentPage={currentPage} />}
           <DropdownMenu>
             <Tip label="More">
               <DropdownMenuTrigger asChild>
@@ -368,9 +394,50 @@ const Read = () => {
                   </DropdownMenuRadioGroup>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
-              <DropdownMenuItem onSelect={() => void exportPages()} disabled={exporting}>
+              <DropdownMenuItem onSelect={() => void exportPages()} disabled={exporting || !online}>
                 <FileDown /> Export translated pages
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">On this device</DropdownMenuLabel>
+              {offlineCopy.supported ? (
+                <>
+                  <DropdownMenuCheckboxItem
+                    checked={Boolean(offlineCopy.meta)}
+                    disabled={offlineCopy.busy || (!offlineCopy.meta && !online)}
+                    onCheckedChange={(on) => void (on ? offlineCopy.download() : offlineCopy.remove())}
+                    onSelect={(e) => e.preventDefault()}
+                    data-testid="offline-toggle"
+                  >
+                    {offlineCopy.busy && offlineCopy.progress
+                      ? `Saving… ${offlineCopy.progress.done} of ${offlineCopy.progress.total}`
+                      : offlineCopy.meta
+                        ? `Available offline · ${offlineCopy.meta.pages} page${offlineCopy.meta.pages === 1 ? "" : "s"}, ${formatBytes(offlineCopy.meta.bytes)}`
+                        : "Make available offline"}
+                  </DropdownMenuCheckboxItem>
+                  {offlineCopy.meta && (
+                    <>
+                      <DropdownMenuCheckboxItem
+                        checked={offlineCopy.meta.audio}
+                        onCheckedChange={(on) => void offlineCopy.setAudio(Boolean(on))}
+                        onSelect={(e) => e.preventDefault()}
+                      >
+                        Keep the audio of pages I listen to
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuItem
+                        disabled={offlineCopy.busy || !online}
+                        onSelect={(e) => {
+                          e.preventDefault();
+                          void offlineCopy.download({ audio: offlineCopy.meta?.audio });
+                        }}
+                      >
+                        <RefreshCw /> Add pages translated since
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </>
+              ) : (
+                <DropdownMenuItem disabled>Offline reading needs a newer browser</DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuCheckboxItem
                 checked={resolvedTheme === "dark"}
@@ -426,6 +493,7 @@ const Read = () => {
             banner={
               <PageBanner
                 page={page}
+                online={online}
                 loading={pagesQuery.isPending}
                 starting={isStarting}
                 autoTranslate={autoTranslate}
@@ -493,9 +561,10 @@ const Read = () => {
 };
 
 function PageBanner({
-  page, loading, starting, autoTranslate, onTranslate, onShowPdf,
+  page, online, loading, starting, autoTranslate, onTranslate, onShowPdf,
 }: {
   page?: Page;
+  online: boolean;
   loading: boolean;
   starting: boolean;
   autoTranslate: boolean;
@@ -503,6 +572,17 @@ function PageBanner({
   onShowPdf?: () => void;
 }) {
   const box = "mb-6 rounded-lg border px-4 py-3 text-sm font-sans";
+  // Offline, a missing page means it was never saved on this device: say so instead of spinning.
+  if (!page && !online) {
+    return (
+      <div className={`${box} bg-muted/40`} role="status" data-testid="offline-missing-page">
+        <p className="font-medium">This page isn't on this device</p>
+        <p className="text-muted-foreground">
+          It was not saved for offline reading. Connect to the internet to read it, or open a page you have already read.
+        </p>
+      </div>
+    );
+  }
   if (!page) {
     return loading ? (
       <div className="mb-6 space-y-3" aria-label="Loading page">
@@ -511,6 +591,22 @@ function PageBanner({
         ))}
       </div>
     ) : null;
+  }
+  // Translation is a job on the server; nothing about it can run on the device.
+  if (!online && page.status !== "completed" && page.original_text.trim()) {
+    return (
+      <div className={`${box} bg-muted/40`} role="status" data-testid="offline-untranslated">
+        <div className="flex items-start gap-2">
+          <CloudDownload className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+          <div>
+            <p className="font-medium">Not translated yet</p>
+            <p className="text-muted-foreground">
+              Translating needs a connection. You can still read the original and listen to it with the device's own voice.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
   }
   if (!page.original_text.trim()) {
     return (

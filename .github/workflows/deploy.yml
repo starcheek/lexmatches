@@ -9,7 +9,7 @@ on:
     paths-ignore:
       - 'docs/**'
       - 'e2e/**'
-      - 'tests/**'
+      - 'tests/fixtures/**'
       - 'backend/tests/**'
       - 'backend/eval/**'
       - 'README.md'
@@ -56,6 +56,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
+      # Guards the service worker's /api bypass: without it, one account's books reach the next.
+      - run: npm run test:sw
       - run: npm run build
 
       - name: Configure SSH

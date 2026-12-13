@@ -269,6 +269,24 @@ def list_pages(
     return [page_out(r) for r in rows]
 
 
+@router.get("/{book_id}/page-numbers")
+def list_page_numbers(
+    book_id: UUID,
+    status: str | None = Query(None),
+    user: dict = Depends(auth.current_user),
+):
+    """Page numbers only. Callers that need every page (offline download, export) ask for this first and
+    then fetch the pages themselves in batches: one response carrying a whole book's translated_data can
+    be tens of megabytes."""
+    owned_book(book_id, user)
+    sql = "SELECT page_number FROM pages WHERE book_id = %s"
+    params: list = [book_id]
+    if status:
+        sql += " AND status = %s"
+        params.append(status)
+    return [r["page_number"] for r in db.fetch_all(sql + " ORDER BY page_number", params)]
+
+
 @router.get("/{book_id}/stats")
 def book_stats(book_id: UUID, user: dict = Depends(auth.current_user)):
     book = owned_book(book_id, user)

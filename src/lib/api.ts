@@ -1,8 +1,11 @@
 // Typed client for the LexMatches API (same-origin /api; nginx or the Vite dev proxy forwards it).
 
 import { queryClient } from "./queryClient";
+import * as offline from "./offline";
 
 const TOKEN_KEY = "lexmatches:token";
+/** Last /auth/me response: lets the account line render while the server cannot be reached. */
+const USER_KEY = "lexmatches:user";
 
 export interface User {
   id: string;
@@ -140,6 +143,9 @@ const setToken = (token: string | null) => {
   }
   // Another user may sign in on this browser: never show the previous user's cached data.
   queryClient.clear();
+  // Offline records are keyed by user id and every read filters on it, so one account can never
+  // read another's. Signing in also deletes whatever the previous account left behind.
+  if (token) void offline.pruneOtherUsers();
 };
 
 export const isLoggedIn = () => Boolean(getToken());
@@ -167,6 +173,25 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   return res;
 }
 
+/**
+ * True when the request did not reach the server at all. `fetch` rejects with a TypeError for a
+ * dropped connection, a DNS failure or an offline device; an ApiError means the server answered
+ * (401, 404, 500) and the cached copy must not stand in for that.
+ */
+const unreachable = (error: unknown): boolean => !(error instanceof ApiError) && (error instanceof TypeError || !navigator.onLine);
+
+/** Try the server; fall back to the offline copy only when the server could not be reached. */
+async function orOffline<T>(live: () => Promise<T>, cached: () => Promise<T | null>): Promise<T> {
+  try {
+    return await live();
+  } catch (error) {
+    if (!unreachable(error)) throw error;
+    const fallback = await cached();
+    if (fallback === null || (Array.isArray(fallback) && fallback.length === 0)) throw error;
+    return fallback;
+  }
+}
+
 const json = async <T>(path: string, init?: RequestInit): Promise<T> => (await request(path, init)).json();
 const send = <T>(method: string, path: string, body?: unknown) =>
   json<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -189,14 +214,58 @@ export const api = {
     setToken(r.token);
     return r.user;
   },
+  /** Deliberate sign-out: the books saved on this device go too (a session that merely expired
+   *  does not come through here, so the weekly token refresh costs the reader nothing). */
   signOut() {
     setToken(null);
+    void offline.clearAll();
+    try {
+      localStorage.removeItem(USER_KEY);
+    } catch {
+      /* ignore */
+    }
   },
-  me: () => json<User>("/auth/me"),
+  me: () =>
+    orOffline(
+      async () => {
+        const user = await json<User>("/auth/me");
+        try {
+          localStorage.setItem(USER_KEY, JSON.stringify(user));
+        } catch {
+          /* ignore */
+        }
+        return user;
+      },
+      async () => {
+        try {
+          const stored = localStorage.getItem(USER_KEY);
+          return stored ? (JSON.parse(stored) as User) : null;
+        } catch {
+          return null;
+        }
+      },
+    ),
 
-  // books
-  listBooks: () => json<Book[]>("/books"),
-  getBook: (id: string) => json<Book>(`/books/${id}`),
+  // books. The reads the reader depends on fall back to the offline copy (src/lib/offline.ts) and,
+  // on the way through, refresh it for the books the reader asked to keep.
+  listBooks: () =>
+    orOffline(
+      async () => {
+        const books = await json<Book[]>("/books");
+        void Promise.all(books.map((b) => offline.refreshBook(b)));
+        return books;
+      },
+      async () => (await offline.savedBooks()).map((s) => s.book),
+    ),
+  getBook: (id: string) =>
+    orOffline(
+      async () => {
+        const book = await json<Book>(`/books/${id}`);
+        void offline.refreshBook(book);
+        return book;
+      },
+      () => offline.cachedBook(id),
+    ),
   /** Any supported file (PDF, EPUB, FB2, DOCX, ODT, RTF, Markdown, HTML, TXT); the server sniffs the format. */
   uploadBook(file: File, title: string, originalLocale: string, targetLocale: string) {
     const form = new FormData();
@@ -221,9 +290,23 @@ export const api = {
     if (opts.numbers) params.set("numbers", opts.numbers.join(","));
     if (opts.status) params.set("status", opts.status);
     const qs = params.toString();
-    return json<Page[]>(`/books/${bookId}/pages${qs ? `?${qs}` : ""}`);
+    return orOffline(
+      async () => {
+        const pages = await json<Page[]>(`/books/${bookId}/pages${qs ? `?${qs}` : ""}`);
+        void offline.cachePagesIfSaved(bookId, pages);
+        return pages;
+      },
+      () => (opts.numbers ? offline.cachedPages(bookId, opts.numbers) : Promise.resolve(null)),
+    );
   },
-  getStats: (bookId: string) => json<{ translated: number; total: number }>(`/books/${bookId}/stats`),
+  /** Page numbers only: used before fetching a whole book page by page (offline download, export). */
+  pageNumbers: (bookId: string, status?: Status) =>
+    json<number[]>(`/books/${bookId}/page-numbers${status ? `?status=${status}` : ""}`),
+  getStats: (bookId: string) =>
+    orOffline(
+      () => json<{ translated: number; total: number }>(`/books/${bookId}/stats`),
+      () => offline.cachedStats(bookId),
+    ),
   resetFailed: (bookId: string) => send<{ reset: number }>("POST", `/books/${bookId}/reset-failed`),
   search: (bookId: string, q: string) => json<SearchResult[]>(`/books/${bookId}/search?q=${encodeURIComponent(q)}`),
   async exportHtml(bookId: string, pageNumbers: number[]) {

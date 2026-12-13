@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, BookOpen, FileText, Link2, Loader2, LogOut, MoreVertical, Settings, Trash2, TrendingDown, Upload as UploadIcon } from "lucide-react";
+import { AlertTriangle, BookOpen, FileText, Link2, Loader2, LogOut, MoreVertical, Settings, Trash2, TrendingDown, Upload as UploadIcon, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { api, isLoggedIn, type Book, type User } from "@/lib/api";
+import { api, ApiError, isLoggedIn, type Book, type User } from "@/lib/api";
+import { useOfflineBooks, useOnline } from "@/hooks/useOffline";
+import { removeBook as removeOfflineBook } from "@/lib/offline";
 import { LANGUAGES, languageLabel } from "@/lib/languages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,12 +68,23 @@ const Dashboard = () => {
   const [dialog, setDialog] = useState<AddKind | null>(null);
   const [toDelete, setToDelete] = useState<Book | null>(null);
 
+  const online = useOnline();
+  const offlineBooks = useOfflineBooks();
+
   useEffect(() => {
     if (!isLoggedIn()) {
       navigate("/auth");
       return;
     }
-    api.me().then(setUser).catch(() => navigate("/auth"));
+    api
+      .me()
+      .then(setUser)
+      .catch((error) => {
+        // Only a rejected token means "sign in again" — offline the stored token is still good,
+        // and api.me() has already tried the copy kept from the last successful call.
+        if (error instanceof ApiError) navigate("/auth");
+        else setUser({ id: "", email: "", created_at: new Date().toISOString() });
+      });
   }, [navigate]);
 
   // Poll while a book is still being split into pages.
@@ -79,7 +92,8 @@ const Dashboard = () => {
     queryKey: ["books"],
     queryFn: api.listBooks,
     enabled: isLoggedIn(),
-    refetchInterval: (q) => (q.state.data?.some((b) => b.status === "pending" || b.status === "processing") ? 2000 : false),
+    refetchInterval: (q) =>
+      online && q.state.data?.some((b) => b.status === "pending" || b.status === "processing") ? 2000 : false,
   });
   const books: Book[] = booksQuery.data ?? [];
 
@@ -98,6 +112,8 @@ const Dashboard = () => {
       } catch {
         /* ignore */
       }
+      await removeOfflineBook(book.id); // the copy on this device goes with it
+      offlineBooks.refresh();
       toast.success(`Deleted “${book.title}”`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete the book");
@@ -145,7 +161,18 @@ const Dashboard = () => {
       <main className="container mx-auto px-4 py-8">
         <h1 className="mb-6 font-serif text-3xl font-bold text-primary">Your Library</h1>
 
-        {books.length === 0 && (
+        {!online && (
+          // Offline the list comes from this device, so it is shorter than the real library.
+          <div className="mb-6 flex items-start gap-2 rounded-lg border bg-muted/40 p-4 text-sm" role="status" data-testid="dashboard-offline">
+            <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <p className="text-muted-foreground">
+              You are offline. This shows the {books.length} book{books.length === 1 ? "" : "s"} saved on this device —
+              the rest of your library is back when you have a connection.
+            </p>
+          </div>
+        )}
+
+        {books.length === 0 && online && (
           <div className="mb-6 rounded-lg border border-dashed bg-card/60 p-6 text-center">
             <p className="font-medium">No books yet</p>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -162,7 +189,13 @@ const Dashboard = () => {
           </div>
 
           {books.map((book) => (
-            <BookCard key={book.id} book={book} onOpen={() => navigate(`/read/${book.id}`)} onDelete={() => setToDelete(book)} />
+            <BookCard
+              key={book.id}
+              book={book}
+              offline={offlineBooks.ids.has(book.id)}
+              onOpen={() => navigate(`/read/${book.id}`)}
+              onDelete={() => setToDelete(book)}
+            />
           ))}
         </div>
       </main>
@@ -215,7 +248,18 @@ function AddButton({ icon, title, subtitle, onClick }: { icon: React.ReactNode; 
   );
 }
 
-function BookCard({ book, onOpen, onDelete }: { book: Book; onOpen: () => void; onDelete: () => void }) {
+function BookCard({
+  book,
+  offline,
+  onOpen,
+  onDelete,
+}: {
+  book: Book;
+  /** Kept on this device: readable with no connection (src/lib/offline.ts). */
+  offline: boolean;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
   const busy = book.status === "pending" || book.status === "processing";
   const failed = book.status === "failed";
   return (
@@ -269,6 +313,15 @@ function BookCard({ book, onOpen, onDelete }: { book: Book; onOpen: () => void; 
           {busy && <Loader2 className="h-3 w-3 animate-spin" />}
           {STATUS_LABEL[book.status]}
         </span>
+        {offline && (
+          <span
+            className="ml-2 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+            data-testid="book-offline-badge"
+            title="Saved on this device"
+          >
+            <WifiOff className="h-3 w-3" /> On device
+          </span>
+        )}
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

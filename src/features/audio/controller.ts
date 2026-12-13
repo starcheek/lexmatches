@@ -12,6 +12,7 @@
 // (browsers preserve pitch).
 // Browser engine (Web Speech API): logged-out demo, or no server voice for the language (HTTP 404).
 import { api, ApiError, type TtsClip } from "@/lib/api";
+import * as offline from "@/lib/offline";
 import { bcp47, browserSpeechSupported, isoOf, LANGUAGE_NAMES, pickVoice, tokenOffsets } from "./browserSpeech";
 import type { AudioSegment, ReadAloudSnapshot } from "./types";
 
@@ -406,10 +407,16 @@ export class ReadAloudController {
 
   private async fetchClip(part: Part): Promise<LoadedClip> {
     const session = this.session;
+    // A clip kept from an earlier listen (books saved offline with audio on): no request at all.
+    const stored = this.bookId ? await offline.cachedAudio(part.lang, part.text).catch(() => null) : null;
+    if (stored) return { url: URL.createObjectURL(stored.blob), words: stored.clip.words };
+
     for (let networkRetries = 2; ; ) {
       try {
         const meta = await api.ttsClip(part.text, part.lang, this.bookId);
         const blob = await api.ttsAudio(meta.audio_url);
+        // Stored only for books the reader keeps offline with audio switched on; a no-op otherwise.
+        if (this.bookId) void offline.putAudio(this.bookId, part.lang, part.text, meta, blob);
         return { url: URL.createObjectURL(blob), words: meta.words };
       } catch (e) {
         const network = e instanceof TypeError && networkRetries-- > 0; // fetch() failed (connection dropped)

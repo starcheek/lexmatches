@@ -6,7 +6,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from app import db
+from app import db, errorlog
 from app.ingest.units import unit_sentences
 from app.translation import RateLimited, Translator, get_translator
 from app.translation.align import align
@@ -221,6 +221,15 @@ def _previous_page(book_id, page_number: int) -> tuple[str, str]:
     return _tail([(s, (e or {}).get("sentence", {}).get("translation")) for (_, s), e in zip(sents, stored)])
 
 
+def reader_message(exc: BaseException) -> str:
+    """What a failed page shows the reader. Never the exception text: it carries provider messages,
+    request ids, URLs and (for a misconfigured key) authentication detail. The full exception goes to
+    server_errors instead."""
+    if isinstance(exc, RateLimited):
+        return "The translation service is busy right now. Please try again in a moment."
+    return "Translation is temporarily unavailable. Please try again in a moment."
+
+
 def translate_page(page_id: str, translator: Translator | None = None) -> None:
     row = db.fetch_one(
         "SELECT p.original_text, p.blocks, p.translated_data, p.page_number, p.book_id, b.original_locale,"
@@ -262,4 +271,5 @@ def translate_page(page_id: str, translator: Translator | None = None) -> None:
         log.info("page %s translated (%d sentences, %s)", page_id, len(sents), stats)
     except Exception as e:
         log.exception("translating page %s failed", page_id)  # finished chunks are already persisted
-        db.execute("UPDATE pages SET status = 'failed', error = %s WHERE id = %s", (str(e)[:500], page_id))
+        errorlog.record_job_failure(f"page:{page_id}", e)     # full detail -> server_errors (admin only)
+        db.execute("UPDATE pages SET status = 'failed', error = %s WHERE id = %s", (reader_message(e), page_id))

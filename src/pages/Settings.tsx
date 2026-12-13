@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { ArrowLeft, Loader2, LogOut, Monitor, Moon, Sun } from "lucide-react";
-import { api, isLoggedIn, type User } from "@/lib/api";
+import { api, ApiError, isLoggedIn, type User } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { OfflineStorage } from "@/components/OfflineStorage";
 
 const Settings = () => {
   const navigate = useNavigate();
@@ -17,7 +18,12 @@ const Settings = () => {
       navigate("/auth");
       return;
     }
-    api.me().then(setUser).catch(() => navigate("/auth"));
+    api
+      .me()
+      .then(setUser)
+      .catch((error) => {
+        if (error instanceof ApiError) navigate("/auth"); // offline is not a reason to sign out
+      });
   }, [navigate]);
 
   if (!user) {
@@ -90,6 +96,8 @@ const Settings = () => {
               </div>
             </CardContent>
           </Card>
+
+          <OfflineStorage />
         </div>
       </main>
     </div>

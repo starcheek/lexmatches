@@ -326,17 +326,65 @@ and renders sentences as they arrive. "Translate page" turns on per-book auto mo
 (`localStorage["lexmatches:auto-translate:<book>"]`, toggle in the ⋮ menu): the current page is translated when
 opened and the **next page is prefetched once the current one is completed**. Failed pages show `error` + retry
 (never auto-retried). ⋮ menu: original PDF page (uses `source_page_start ?? page_number`), translate next 10
-pages, export translated pages (HTML), dark mode, shortcuts.
+pages, export translated pages (HTML), keep the book on this device ([Offline reading](#offline-reading)),
+dark mode, shortcuts.
 
-**No service worker.** The former `sw.js` cached authenticated `/api` GETs by URL (cross-user leak). `main.tsx`
-unregisters any old registration and deletes `lexmatches-*` caches; `public/sw.js` is a self-destroying stub
-for browsers that still have the old worker.
+## Offline reading
+
+A book can be kept on the device and read with no connection. Two stores, split on one rule: **the service
+worker never touches `/api`.** The worker that was retired cached authenticated `/api` GETs by URL, and since
+one browser has one cache, a second account was served the first account's books. Authenticated data is
+therefore cached by the app, under the user id, and never by the worker.
+
+```mermaid
+flowchart TB
+    subgraph SW["public/sw.js — service worker"]
+        direction LR
+        S1["/index.html, /assets/*<br/>icons, manifest"]
+    end
+    subgraph IDB["src/lib/offline.ts — IndexedDB 'lexmatches-offline'"]
+        direction LR
+        D1["books / pages / audio<br/>key: uid:bookId[:page]"]
+    end
+    N["/api/*"]:::never
+    B[Browser] --> SW
+    B --> IDB
+    SW -. "returns early, always" .-> N
+    classDef never stroke-dasharray: 4 4
+```
+
+| | Service worker | IndexedDB |
+|---|---|---|
+| Holds | the built frontend | books, pages, TTS clips |
+| Written by | itself, on install and on `CACHE_SHELL` | `src/lib/api.ts` and `offlineSync.ts` |
+| Public? | yes — identical for every visitor | no — scoped to one user id |
+| Cleared | on every new build (cache name carries the build hash) | on sign-out, and for other accounts on sign-in |
+
+- **Shell.** `vite.config.ts` (plugin `lexmatches-sw-shell`) writes the built file list into `dist/sw.js`.
+  Install precaches the entry chunk and CSS; the rest is cached on first use, and all of it when a book is
+  taken offline (`cacheAppShell()`). `main.tsx` registers the worker in production builds only — `npm run dev`
+  serves unbundled modules and unregisters instead.
+- **Content.** "Make available offline" in the reader's ⋮ menu fetches every completed page in batches of 10
+  (`GET /books/{id}/page-numbers` first, so one response never carries a whole book) and stores it. Afterwards
+  `api.getPages` keeps the stored copy up to date as the reader translates more.
+- **Reads.** `orOffline()` in `api.ts` falls back to the stored copy only when the request did not reach the
+  server (a `TypeError` from `fetch`); an `ApiError` is a real answer and is never masked by a cached one.
+- **Audio.** Clips are kept as they are played, for books saved with "Keep the audio of pages I listen to".
+  Nothing is synthesized in advance: a whole book would be minutes of Piper CPU and hundreds of megabytes.
+- **Limits.** Translating is a server job and never works offline; the reader is told so. Browsers may evict
+  the store under pressure (`navigator.storage.persist()` is requested), and Safari applies its own cap on
+  script-writable storage unless the app is installed to the Home Screen.
+- `e2e/specs/offline.spec.ts` fails if any `/api` URL is ever found in a Cache Storage bucket.
 
 ## Tests
 
 - `backend/tests` (pytest, inside the api image): uses database `lexmatches_test` (dropped/recreated per
   run) and bucket `lexmatches-test` on the compose services, mock translator, fake TTS provider (`RUN_PIPER_TESTS=1` adds real synthesis for fr/en/lv/ru: MP3 validity, duration, timing monotonicity, silence at sentence breaks).
+- `tests/frontend/sw.test.mjs` (`npm run test:sw`, node's own test runner, no browser and no dependency):
+  loads `public/sw.js` in a vm with stubbed worker globals and asserts the routing rules — above all that
+  no request under `/api` is ever answered by the worker. It runs in CI before the deploy.
 - `e2e/` (Playwright 1.56.1 in `mcr.microsoft.com/playwright:v1.56.1-noble`, `sh e2e/run.sh`). `reader.spec.ts`
   asserts the main flows against whatever translator the api uses (with Claude: ~3 pages per run);
-  `review.spec.ts` is a free screenshot tour of the other screens (desktop + 390 px).
+  `review.spec.ts` is a free screenshot tour of the other screens (desktop + 390 px); `offline.spec.ts` saves a
+  book, drops the network and reads it, and fails if an `/api` URL turns up in a Cache Storage bucket.
 - `tests/fixtures/` PDFs + `generate.py`.

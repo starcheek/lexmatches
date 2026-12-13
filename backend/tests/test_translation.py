@@ -204,7 +204,10 @@ def test_failure_marks_page_failed_and_reset(client, pdf_book, monkeypatch):
         result = _translate_and_wait(client, h, page["id"])
     finally:
         translation.set_translator(None)
-    assert result["status"] == "failed" and "model exploded" in result["error"]
+    # The reader gets a plain message; the exception text stays in the server log (server_errors).
+    assert result["status"] == "failed"
+    assert "model exploded" not in result["error"] and "RuntimeError" not in result["error"]
+    assert result["error"] == "Translation is temporarily unavailable. Please try again in a moment."
     assert client.post(f"/api/books/{book['id']}/reset-failed", headers=h).json() == {"reset": 1}
 
 

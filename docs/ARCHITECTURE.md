@@ -34,7 +34,7 @@ flowchart LR
 | `services/processing.py` | book job: download PDF → `extract_pages` → replace `pages` rows |
 | `translation/` | **translation**: `base.py` (Translator protocol, `Chunk`), `segment.py` (interim page → sentences), `prompts.py`, `claude.py`, `mock.py`, `align.py` (deterministic chunk alignment), `pipeline.py` (chunking, context, glossary, resume, persistence) — see [Translation](#translation) |
 | `tts/` | **TTS**: `__init__.py` (plan → cache → bounded synth pool, per-user cache, deletion, lifecycle, preload), `text.py` (normalisation), `piper.py` (voices, alignment, word timings), `audio.py` (MP3), `xai.py` (Grok voices) |
-| `services/export.py`, `export_template.html` | standalone interlinear HTML export |
+| `services/export.py`, `export_template.html` | standalone HTML export that reads like the reader: the same markup as `ReadingView.tsx` and a copy of its CSS, with Glosses / Line / Translation / text size, the same keys and click-to-reveal. Change the reader's markup or reading CSS and change this with it |
 | `routers/billing.py` | Stripe (off unless `STRIPE_SECRET_KEY`) |
 | `routers/progress.py` | reading sessions + progress-page data |
 

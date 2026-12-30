@@ -224,7 +224,9 @@ def test_export_html(client, pdf_book):
     _translate_and_wait(client, h, page["id"])
     r = client.post(f"/api/books/{book['id']}/export", json={"pageNumbers": [1, 2]}, headers=h)
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
-    assert '<span class="original">chat</span>' in r.text and "Test book" in r.text
+    # The reader's own markup (ReadingView.tsx): a chunk's source over its gloss.
+    assert '<span class="chunk-src">chat</span>' in r.text and "Test book" in r.text
+    assert 'class="reading-text" data-glosses' in r.text
     assert client.post(f"/api/books/{book['id']}/export", json={"pageNumbers": [2]}, headers=h).status_code == 404
 
 

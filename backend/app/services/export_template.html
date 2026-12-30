@@ -2,445 +2,478 @@
 <html lang="__LANG__">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>__TITLE__ - Translation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>__TITLE__</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600;700&family=Noto+Serif:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    
-    body { 
-      font-family: 'Libre Baskerville', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
-      background: linear-gradient(135deg, #FAF7F2 0%, #F5F0E8 50%, #FAF7F2 100%);
-      color: #2D2A26;
-      padding: 2rem;
-      line-height: 1.8;
-      min-height: 100vh;
+    /* Exported by LexMatches. The reading rules below are the site reader's own (src/index.css, "Reader"),
+       so the file reads like the screen. Keep them in step with it. */
+    :root {
+      --background: 42 47% 97%;
+      --foreground: 25 25% 15%;
+      --muted: 35 25% 90%;
+      --muted-foreground: 30 15% 45%;
+      --accent: 185 55% 35%;
+      --border: 35 15% 85%;
+      --ring: 185 55% 35%;
+      --translation-text: 30 20% 50%;
+      --reader-scale: 1;
+      color-scheme: light;
     }
-    
-    .container {
-      width: 100%;
-      max-width: none;
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --background: 25 20% 10%;
+        --foreground: 42 40% 90%;
+        --muted: 25 15% 18%;
+        --muted-foreground: 30 20% 60%;
+        --accent: 185 45% 45%;
+        --border: 25 15% 22%;
+        --ring: 185 45% 45%;
+        --translation-text: 30 30% 65%;
+        color-scheme: dark;
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding-bottom: 7rem;
+    }
+    button { font: inherit; }
+
+    /* ---- Top bar: as the reader's header ---- */
+    .top {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--background) / 0.95);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+    .top-inner {
+      max-width: 72rem;
       margin: 0 auto;
-    }
-    
-    .header {
-      text-align: center;
-      margin-bottom: 3rem;
-      padding: 2rem;
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 4px 20px rgba(139, 115, 85, 0.1);
-    }
-    
-    h1 { 
-      color: #8B7355;
-      font-size: 2rem;
-      font-weight: 700;
-      margin-bottom: 0.75rem;
-    }
-    
-    .subtitle {
-      color: #6B6560;
-      font-size: 0.9rem;
-    }
-    
-    /* Desktop controls share the top bar; mobile keeps the bottom control. */
-    .sticky-toggle {
-      position: fixed;
-      z-index: 1000;
-      display: flex;
-      gap: 0.5rem;
-    }
-    
-    @media (min-width: 1024px) {
-      .sticky-toggle {
-        left: auto;
-        right: 4.5rem;
-        top: 1rem;
-        flex-direction: row;
-      }
-    }
-    
-    /* Tablet: fixed bottom bar with left offset */
-    @media (min-width: 769px) and (max-width: 1023px) {
-      .sticky-toggle {
-        position: fixed;
-        bottom: 0;
-        left: 2rem;
-        right: 0;
-        justify-content: flex-start;
-        padding: 0.75rem;
-        background: rgba(255, 255, 255, 0.98);
-        border-top: 1px solid #E8E4DF;
-        box-shadow: 0 -2px 10px rgba(139, 115, 85, 0.1);
-      }
-      body {
-        padding-bottom: 4rem;
-      }
-    }
-    
-    /* Mobile: fixed bottom bar, full width button */
-    @media (max-width: 768px) {
-      .sticky-toggle {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        padding: 0.75rem;
-        background: rgba(255, 255, 255, 0.98);
-        border-top: 1px solid #E8E4DF;
-        box-shadow: 0 -2px 10px rgba(139, 115, 85, 0.1);
-      }
-      .toggle-btn {
-        flex: 1;
-        justify-content: center;
-      }
-      body {
-        padding-bottom: 4rem;
-      }
-    }
-    
-    .toggle-btn {
-      padding: 0.75rem 1.25rem;
-      font-family: inherit;
-      font-size: 0.85rem;
-      border: 2px solid #8B7355;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      background: white;
-      color: #8B7355;
-      white-space: nowrap;
+      height: 3.5rem;
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      padding: 0 1rem;
     }
-    
-    .toggle-btn.active {
-      background: #8B7355;
-      color: white;
-    }
-    
-    .toggle-btn:hover {
-      background: #8B7355;
-      color: white;
-    }
-    
-    .toggle-icon {
-      width: 16px;
-      height: 16px;
-    }
-
-    .controls-legend {
-      position: fixed;
-      bottom: 1rem;
-      right: 1rem;
-      z-index: 1000;
-      font-family: inherit;
-    }
-    @media (min-width: 1024px) {
-      .controls-legend { bottom: auto; top: 1rem; right: 1rem; }
-    }
-    .controls-btn {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: 2px solid #8B7355;
-      background: white;
-      color: #8B7355;
-      font-size: 1.1rem;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .controls-panel {
-      display: none;
-      position: absolute;
-      bottom: 110%;
-      right: 0;
-      background: white;
-      border: 1px solid #E8E4DF;
-      border-radius: 10px;
-      box-shadow: 0 4px 20px rgba(139, 115, 85, 0.15);
-      padding: 0.75rem 1rem;
-      font-size: 0.8rem;
-      color: #6B6560;
-      white-space: nowrap;
-    }
-    @media (min-width: 1024px) {
-      .controls-panel { bottom: auto; top: 110%; }
-    }
-    .controls-legend.open .controls-panel { display: block; }
-    .controls-panel kbd {
-      background: #F5F0E8;
-      border: 1px solid #E8E4DF;
-      border-radius: 4px;
-      padding: 0.1rem 0.35rem;
-      font-family: inherit;
-      font-size: 0.75rem;
-      color: #2D2A26;
-    }
-    .controls-panel div { margin: 0.25rem 0; }
-    @media print {
-      .controls-legend { display: none; }
-    }
-    
-    .page { 
-      margin-bottom: 2rem;
-      padding: 2rem;
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 4px 20px rgba(139, 115, 85, 0.1);
-      page-break-after: always;
-    }
-    
-    .page-header {
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: #6B6560;
-      margin-bottom: 1.5rem;
-      padding-bottom: 0.75rem;
-      border-bottom: 1px solid #E8E4DF;
-    }
-    
-    .line { 
-      margin-bottom: 0.5rem;
-      line-height: 1.8;
-    }
-
-    @media (min-width: 1024px) {
-      .line {
-        white-space: nowrap;
-      }
-    }
-    
-    .word-pair { 
-      display: inline-flex;
-      flex-direction: column;
-      margin-right: calc(var(--fitted-line-size, 1.125rem) * 0.7);
-      margin-bottom: calc(var(--fitted-line-size, 1.125rem) * 0.35);
-      vertical-align: top;
-      min-height: 2.5rem;
-    }
-    
-    .original { 
-      font-size: var(--fitted-line-size, 1.125rem);
-      line-height: 1.45;
-      color: #2D2A26;
-      white-space: nowrap;
-    }
-    
-    .translation { 
-      font-size: calc(var(--fitted-line-size, 1.125rem) * 0.72);
-      line-height: 1.45;
-      color: #8B7355;
-      font-style: italic;
-      white-space: nowrap;
-      visibility: visible;
-      height: 1rem;
-    }
-    
-    .hide-translations .translation {
-      visibility: hidden;
-    }
-    
-    .full-translation {
-      margin-top: 2rem;
-      padding-top: 1.5rem;
-      border-top: 1px solid #E8E4DF;
-    }
-    
-    .hide-full-translation .full-translation {
-      display: none;
-    }
-    
-    .full-translation-label {
+    .top h1 {
+      margin: 0;
       font-size: 0.875rem;
       font-weight: 600;
-      color: #6B6560;
-      margin-bottom: 0.5rem;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    
-    .full-translation-text {
-      font-size: 1rem;
-      color: rgba(45, 42, 38, 0.8);
-      line-height: 1.7;
+    .top p {
+      margin: 0;
+      font-size: 0.75rem;
+      color: hsl(var(--muted-foreground));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    
+
+    /* ---- Reader (copied from src/index.css) ---- */
+    .reader-column {
+      --reader-col: calc(48rem * var(--reader-scale, 1));
+      max-width: var(--reader-col);
+      margin: 0 auto;
+      width: 100%;
+      padding: 0 1rem;
+    }
+    @media (min-width: 640px) { .reader-column { padding: 0 1.5rem; } }
+    @media (min-width: 1280px) {
+      .reader-column[data-translations] { max-width: calc(var(--reader-col) + 32rem); }
+    }
+    .reading-text {
+      font-family: "Crimson Pro", "Noto Serif", Georgia, serif;
+      font-size: calc(1.1875rem * var(--reader-scale, 1));
+      line-height: 1.65;
+      color: hsl(var(--foreground));
+      overflow-wrap: break-word;
+      -webkit-hyphens: auto;
+      hyphens: auto;
+      container: reader / inline-size;
+    }
+    @media (min-width: 640px) {
+      .reading-text { font-size: calc(1.3125rem * var(--reader-scale, 1)); }
+    }
+    .reading-text .para + .para { margin-top: 0.9em; }
+    .para-src { margin: 0; }
+    .sentence {
+      border-radius: 0.25rem;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    }
+    .chunk {
+      display: inline-flex;
+      flex-direction: column;
+      margin-bottom: 0.5em;
+      text-align: center;
+    }
+    .para-src:has(.chunk) { line-height: 1.5; }
+    .chunk-src {
+      border-bottom: 1px solid transparent;
+      line-height: 1.3;
+    }
+    .chunk-gloss {
+      box-sizing: border-box;
+      width: min-content;
+      min-width: 100%;
+      padding: 0.2em 0.15em 0;
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 0.66em;
+      line-height: 1.25;
+      letter-spacing: 0;
+      color: hsl(var(--translation-text));
+      -webkit-hyphens: none;
+      hyphens: none;
+      text-wrap: balance;
+    }
+    .chunk-gloss[data-oneline] { white-space: nowrap; }
+    /* Glosses off: hidden, not removed, so the source stays exactly where it is and nothing moves. */
+    .chunk:not([data-glossed]) .chunk-gloss { visibility: hidden; }
+    .chunk[data-glossed] .chunk-src { border-bottom-color: hsl(var(--foreground) / 0.22); }
+    .chunk { cursor: pointer; }
+    @media (hover: hover) {
+      .chunk:hover .chunk-src { border-bottom-color: hsl(var(--accent)); }
+      .chunk:hover .chunk-gloss { color: hsl(var(--foreground)); }
+    }
+    /* The current line (↑ / ↓): a small golden dot in the left margin that slides to the next line. */
+    .reading-text { position: relative; }
+    .line-dot {
+      position: absolute;
+      left: -0.62em;
+      width: 0.3em;
+      height: 0.3em;
+      margin-top: -0.15em;
+      border-radius: 50%;
+      background: hsl(43 90% 52%);
+      transition: top 0.3s ease;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) { .line-dot { transition: none; } }
+    .para-translation {
+      display: none;
+      margin: 0.4em 0 0;
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 0.74em;
+      line-height: 1.6;
+      color: hsl(var(--muted-foreground));
+      -webkit-hyphens: none;
+      hyphens: none;
+    }
+    .reading-text[data-translations] .para-translation { display: block; }
+    @container reader (min-width: 72rem) {
+      .reading-text[data-translations] .para {
+        display: grid;
+        grid-template-columns: minmax(0, var(--reader-col)) minmax(0, 1fr);
+        column-gap: 3rem;
+        align-items: start;
+      }
+      .reading-text[data-translations] .para-translation { margin-top: 0.3em; }
+    }
+
+    /* ---- Pages: as the reader's page navigation strip ---- */
+    .cover { padding: 2.5rem 0 0.5rem; }
+    .cover h2 {
+      margin: 0;
+      font-family: "Crimson Pro", "Noto Serif", Georgia, serif;
+      font-size: 1.875rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .cover p { margin: 0.35rem 0 0; font-size: 0.875rem; color: hsl(var(--muted-foreground)); }
+    .page { padding-top: 1.5rem; }
+    .page + .page { margin-top: 2.5rem; border-top: 1px solid hsl(var(--border)); }
+    .page-head {
+      margin-bottom: 1.25rem;
+      font-size: 0.875rem;
+      color: hsl(var(--muted-foreground));
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---- Bottom dock: the reader's toggles ---- */
+    .dock {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 40;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--background) / 0.95);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+    .dock-inner {
+      max-width: 56rem;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.5rem 0.75rem max(0.5rem, env(safe-area-inset-bottom));
+    }
+    @media (min-width: 640px) { .dock-inner { padding-left: 1.5rem; padding-right: 1.5rem; } }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      height: 2.25rem;
+      min-width: 2.25rem;
+      padding: 0 0.75rem;
+      border: 0;
+      border-radius: 9999px;
+      background: transparent;
+      color: hsl(var(--muted-foreground));
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn.icon { padding: 0; width: 2.25rem; }
+    .btn:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+    .btn:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+    .btn:disabled { opacity: 0.5; pointer-events: none; }
+    .btn[aria-pressed="true"] { background: hsl(var(--accent) / 0.15); color: hsl(var(--accent)); }
+    .btn[aria-pressed="true"]:hover { background: hsl(var(--accent) / 0.2); }
+    .btn svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+    .btn .label { display: none; }
+    @media (min-width: 640px) { .btn .label { display: inline; } }
+    @media (pointer: coarse) { #line { display: none; } }
+    .dock-spacer { flex: 1; }
+    .keys { font-size: 0.75rem; color: hsl(var(--muted-foreground)); display: none; }
+    @media (min-width: 768px) and (hover: hover) { .keys { display: inline; } }
+    .keys kbd {
+      border: 1px solid hsl(var(--border));
+      border-radius: 0.25rem;
+      background: hsl(var(--muted));
+      padding: 0 0.3rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+      color: hsl(var(--foreground));
+    }
+
     @media print {
-      body { 
-        background: white; 
-        padding: 0.5rem;
-      }
-      .page { 
-        box-shadow: none;
-        border: 1px solid #E8E4DF;
-        page-break-after: always;
-      }
-      .header {
-        box-shadow: none;
-        border: 1px solid #E8E4DF;
-      }
-      .sticky-toggle {
-        display: none;
-      }
-    }
-    
-    @media (max-width: 768px) {
-      body { padding: 1rem; padding-bottom: 5rem; }
-      .page { padding: 1rem; }
-      h1 { font-size: 1.5rem; }
-      .toggle-btn {
-        padding: 0.6rem 0.75rem;
-        font-size: 0.75rem;
-      }
-      .word-pair {
-        margin-right: 0.75rem;
-        margin-bottom: 0.5rem;
-      }
-      .original { font-size: 1.125rem; }
-      .translation { font-size: 0.875rem; }
+      body { padding-bottom: 0; background: #fff; }
+      .top, .dock { display: none; }
+      .page { break-before: page; }
+      .page:first-of-type { break-before: auto; }
+      .page + .page { border-top: 0; margin-top: 0; }
+      .reading-text .chunk-gloss { visibility: visible; }
+      .line-dot { display: none; }
     }
   </style>
 </head>
 <body>
-  <!-- Sticky toggle button -->
-  <div class="sticky-toggle" id="stickyToggle">
-    <button class="toggle-btn active" id="toggleWordBtn" onclick="toggleWordTranslations()" title="Toggle word translations">
-      <svg class="toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M2 12h20M12 2v20"/>
-      </svg>
-      <span>Words</span>
-    </button>
-  </div>
+  <header class="top">
+    <div class="top-inner">
+      <div style="min-width:0">
+        <h1>__TITLE__</h1>
+        <p>__LOCALES__ · __RANGE__</p>
+      </div>
+    </div>
+  </header>
 
-  <div class="controls-legend" id="controlsLegend">
-    <button class="controls-btn" onclick="document.getElementById('controlsLegend').classList.toggle('open')" title="Keyboard controls">?</button>
-    <div class="controls-panel">
-      <div><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> — scroll by line</div>
-      <div><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> — toggle translations</div>
+  <main class="reader-column" id="column">
+    <div class="cover">
+      <h2>__TITLE__</h2>
+      <p>__LOCALES__ · __RANGE__</p>
+    </div>
+    <div id="pages">__PAGES__</div>
+  </main>
+
+  <div class="dock" role="group" aria-label="Reading help">
+    <div class="dock-inner">
+      <button type="button" class="btn icon" id="smaller" aria-label="Smaller text" title="Smaller text (−)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13h6"/><path d="m2 16 4.5-9 4.5 9"/><path d="M18 7v9"/><path d="m14 12 4 4 4-4"/></svg>
+      </button>
+      <button type="button" class="btn icon" id="larger" aria-label="Larger text" title="Larger text (+)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13h6"/><path d="m2 16 4.5-9 4.5 9"/><path d="M18 16V7"/><path d="m14 11 4-4 4 4"/></svg>
+      </button>
+      <button type="button" class="btn" id="glosses" aria-pressed="true" title="Show all glosses (G)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="12" r="3"/><path d="M10 9v6"/><circle cx="17" cy="12" r="3"/><path d="M14 7v8"/><path d="M22 17v1c0 .5-.5 1-1 1H3c-.5 0-1-.5-1-1v-1"/></svg>
+        <span class="label">Glosses</span>
+      </button>
+      <button type="button" class="btn" id="line" aria-pressed="false" title="Glosses for the line you are on only; move with ↑ ↓, hide or show with ← → (L)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M21 9H3"/><path d="M21 15H3"/></svg>
+        <span class="label">Line</span>
+      </button>
+      <button type="button" class="btn" id="translations" aria-pressed="false" title="Sentence translations (T)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+        <span class="label">Translation</span>
+      </button>
+      <span class="dock-spacer"></span>
+      <span class="keys"><kbd>↑</kbd> <kbd>↓</kbd> line · <kbd>←</kbd> <kbd>→</kbd> glosses · <kbd>L</kbd> line mode · <kbd>T</kbd> translation · <kbd>−</kbd> <kbd>+</kbd> size</span>
     </div>
   </div>
 
-  <div class="container" id="content">
-    <div class="header">
-      <h1>__TITLE__</h1>
-      <p class="subtitle">__LOCALES__</p>
-      <p class="subtitle">Pages __RANGE__</p>
-    </div>
-
-__PAGES__    
-  </div>
   <script>
-    let showWordTranslations = true;
-    
-    function toggleWordTranslations() {
-      showWordTranslations = !showWordTranslations;
-      const content = document.getElementById('content');
-      const btn = document.getElementById('toggleWordBtn');
-      if (showWordTranslations) {
-        content.classList.remove('hide-translations');
-        btn.classList.add('active');
-      } else {
-        content.classList.add('hide-translations');
-        btn.classList.remove('active');
-      }
-    }
-
-    function fitTranslatedLines() {
-      if (!window.matchMedia('(min-width: 1024px)').matches) {
-        document.querySelectorAll('.line').forEach(function (line) {
-          line.style.removeProperty('--fitted-line-size');
-        });
-        return;
-      }
-
-      document.querySelectorAll('.line').forEach(function (line) {
-        line.style.removeProperty('--fitted-line-size');
-        var availableWidth = line.clientWidth;
-        var naturalWidth = line.scrollWidth;
-        if (availableWidth <= 0 || naturalWidth <= 0) return;
-        var fittedSize = Math.min(24, 18 * (availableWidth / naturalWidth));
-        line.style.setProperty('--fitted-line-size', fittedSize + 'px');
-      });
-    }
-
-    window.addEventListener('resize', fitTranslatedLines);
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(fitTranslatedLines);
-    } else {
-      window.addEventListener('load', fitTranslatedLines);
-    }
-
-    // Keyboard controls: W/S/Up/Down scroll one line (smooth, repeats when held),
-    // A/D/Left/Right toggle word translations.
+    // The reader's controls (src/components/ReadingView.tsx): Glosses and Line are two separate modes —
+    // choosing one leaves the other. A click on a chunk shows or hides its gloss alone.
     (function () {
-      function getLineHeight() {
-        var lines = document.querySelectorAll('.line');
-        if (lines.length >= 2) {
-          var h = lines[1].getBoundingClientRect().top - lines[0].getBoundingClientRect().top;
-          if (h > 10) return h;
+      var SCALES = [0.85, 1, 1.15, 1.3, 1.5]; // TEXT_SCALES
+      var HEADER_PX = 72;
+      var KEY = "lexmatches:export-prefs";
+      var prefs = { glosses: true, line: false, translations: false, size: 1 };
+      try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+
+      var root = document.documentElement;
+      var column = document.getElementById("column");
+      var articles = Array.prototype.slice.call(document.querySelectorAll(".reading-text"));
+      var tokens = Array.prototype.slice.call(document.querySelectorAll(".reading-text .chunk"));
+      var hasTranslations = document.querySelector(".para-translation") !== null;
+      var touch = window.matchMedia("(pointer: coarse)").matches;
+      var btn = {
+        smaller: document.getElementById("smaller"),
+        larger: document.getElementById("larger"),
+        glosses: document.getElementById("glosses"),
+        line: document.getElementById("line"),
+        translations: document.getElementById("translations"),
+      };
+      if (!hasTranslations) btn.translations.hidden = true;
+      if (!tokens.length) { btn.glosses.hidden = true; btn.line.hidden = true; }
+
+      var shown = new Set();  // chunks whose gloss the reader asked for by clicking
+      var cursor = null;      // a chunk on the current line
+      var lineHelp = true;    // ← / → in line mode: the line's glosses off and on again
+      var dot = null;
+
+      var lineOn = function () { return prefs.line && !prefs.glosses && !touch; };
+      var hasGloss = function (t) { return t.querySelector(".chunk-gloss") !== null; };
+
+      /** The chunks on the same visual line as `el` (a line is measured, not stored). */
+      function lineOf(el) {
+        var top = el.getBoundingClientRect().top;
+        return tokens.filter(function (t) { return Math.abs(t.getBoundingClientRect().top - top) < 6; });
+      }
+      /** The cursor, or (first use) the first chunk fully below the header. */
+      function currentToken() {
+        return cursor || tokens.find(function (t) { return t.getBoundingClientRect().top >= HEADER_PX; }) || tokens[0];
+      }
+
+      function paint() {
+        var line = lineOn() && lineHelp && cursor ? new Set(lineOf(cursor)) : new Set();
+        tokens.forEach(function (t) {
+          if (!hasGloss(t)) return;
+          t.toggleAttribute("data-glossed", !!prefs.glosses || shown.has(t) || line.has(t));
+        });
+        placeDot();
+      }
+
+      function placeDot() {
+        if (!cursor) { if (dot) dot.remove(); dot = null; return; }
+        var article = cursor.closest(".reading-text");
+        if (!dot) { dot = document.createElement("span"); dot.className = "line-dot"; dot.setAttribute("aria-hidden", "true"); }
+        if (dot.parentNode !== article) article.prepend(dot);
+        var words = (cursor.querySelector(".chunk-src") || cursor).getBoundingClientRect();
+        dot.style.top = (words.top + words.height / 2 - article.getBoundingClientRect().top) + "px";
+      }
+
+      function apply() {
+        var size = Math.min(SCALES.length - 1, Math.max(0, Math.round(Number(prefs.size)) || 0));
+        prefs.size = size;
+        root.style.setProperty("--reader-scale", SCALES[size]);
+        var translations = prefs.translations && hasTranslations;
+        articles.forEach(function (a) {
+          a.toggleAttribute("data-glosses", !!prefs.glosses);
+          a.toggleAttribute("data-translations", translations);
+        });
+        column.toggleAttribute("data-translations", translations);
+        btn.glosses.setAttribute("aria-pressed", String(!!prefs.glosses));
+        btn.line.setAttribute("aria-pressed", String(lineOn()));
+        btn.translations.setAttribute("aria-pressed", String(translations));
+        btn.smaller.disabled = size === 0;
+        btn.larger.disabled = size === SCALES.length - 1;
+        paint();
+        try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) {}
+      }
+
+      /** Keep the line at the top of the screen in place when the layout changes. */
+      function keepPosition(change) {
+        var anchor = tokens.find(function (t) { return t.getBoundingClientRect().bottom > HEADER_PX; });
+        var before = anchor ? anchor.getBoundingClientRect().top : 0;
+        change();
+        apply();
+        if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
+      }
+
+      function moveLine(dir) {
+        if (!tokens.length) return;
+        var cur = currentToken();
+        if (!cursor) { cursor = cur; return paint(); } // first press: mark the line the reader is at
+        var line = lineOf(cur);
+        var next = tokens[tokens.indexOf(dir > 0 ? line[line.length - 1] : line[0]) + dir];
+        if (!next) return;
+        cursor = next;
+        // Scroll by exactly one line once the current line leaves the comfortable part of the window.
+        var from = cur.getBoundingClientRect().top;
+        var to = next.getBoundingClientRect().top;
+        if (dir > 0 ? to > window.innerHeight * 0.5 : to < HEADER_PX + window.innerHeight * 0.2) {
+          var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.scrollBy({ top: to - from, behavior: reduced ? "auto" : "smooth" });
         }
-        return 32;
+        paint();
       }
 
-      var animId = null;
-      function smoothScrollBy(amount) {
-        if (animId) cancelAnimationFrame(animId);
-        var startY = window.scrollY;
-        var targetY = Math.max(0, startY + amount);
-        var start = null;
-        var duration = 220;
-        function step(ts) {
-          if (!start) start = ts;
-          var p = Math.min(1, (ts - start) / duration);
-          var eased = 1 - Math.pow(1 - p, 3);
-          window.scrollTo(0, startY + (targetY - startY) * eased);
-          if (p < 1) animId = requestAnimationFrame(step);
-          else animId = null;
-        }
-        animId = requestAnimationFrame(step);
-      }
+      var actions = {
+        glosses: function () { keepPosition(function () { prefs.glosses = !prefs.glosses; prefs.line = false; }); },
+        line: function () {
+          var on = !lineOn(); // with the page's glosses showing, "Line" switches to line mode
+          keepPosition(function () { prefs.line = on; prefs.glosses = false; lineHelp = true; });
+          if (on && !cursor) { cursor = currentToken(); paint(); }
+        },
+        lineHelp: function () { lineHelp = !lineHelp; paint(); },
+        translations: function () { keepPosition(function () { prefs.translations = !prefs.translations; }); },
+        smaller: function () { keepPosition(function () { prefs.size -= 1; }); },
+        larger: function () { keepPosition(function () { prefs.size += 1; }); },
+      };
+      ["glosses", "line", "translations", "smaller", "larger"].forEach(function (name) {
+        btn[name].addEventListener("click", actions[name]);
+        btn[name].addEventListener("mousedown", function (e) { e.preventDefault(); });
+      });
 
-      var INITIAL_DELAY = 220;
-      var REPEAT_INTERVAL = 90;
-      var hold = { timeout: null, interval: null };
+      // A click on a chunk: its gloss alone, on or off (not while selecting text).
+      tokens.forEach(function (t) {
+        if (!hasGloss(t)) return;
+        t.addEventListener("click", function () {
+          if (String(window.getSelection() || "")) return;
+          cursor = t;
+          if (!shown.delete(t)) shown.add(t);
+          paint();
+        });
+      });
 
-      function clearHold() {
-        if (hold.timeout) clearTimeout(hold.timeout);
-        if (hold.interval) clearInterval(hold.interval);
-        hold.timeout = hold.interval = null;
-      }
-
-      function scrollDirection(dir) {
-        smoothScrollBy(dir * getLineHeight());
-      }
-
-      var scrollKeys = { w: -1, s: 1, arrowup: -1, arrowdown: 1 };
-      var toggleKeys = ['a', 'd', 'arrowleft', 'arrowright'];
-
-      document.addEventListener('keydown', function (e) {
-        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      document.addEventListener("keydown", function (e) {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        var t = e.target;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
         var key = e.key.toLowerCase();
-        if (key in scrollKeys) {
-          e.preventDefault();
-          if (e.repeat) return;
-          scrollDirection(scrollKeys[key]);
-          clearHold();
-          hold.timeout = setTimeout(function () {
-            hold.interval = setInterval(function () { scrollDirection(scrollKeys[key]); }, REPEAT_INTERVAL);
-          }, INITIAL_DELAY);
-        } else if (toggleKeys.indexOf(key) !== -1) {
-          e.preventDefault();
-          if (e.repeat) return;
-          toggleWordTranslations();
-        }
+        if (key === "arrowdown") moveLine(1);
+        else if (key === "arrowup") moveLine(-1);
+        else if (key === "arrowleft" || key === "arrowright") (lineOn() ? actions.lineHelp : actions.glosses)();
+        else if (key === "g") actions.glosses();
+        else if (key === "l" && !touch) actions.line();
+        else if (key === "t" && hasTranslations) actions.translations();
+        else if (key === "-" || key === "_") actions.smaller();
+        else if (key === "+" || key === "=") actions.larger();
+        else return;
+        e.preventDefault();
       });
 
-      document.addEventListener('keyup', function (e) {
-        if (e.key.toLowerCase() in scrollKeys) clearHold();
-      });
-      window.addEventListener('blur', clearHold);
+      var resizeTimer = null;
+      window.addEventListener("resize", function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(paint, 100); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(paint);
+
+      apply();
     })();
   </script>
 </body>
